@@ -1,0 +1,74 @@
+#!/usr/bin/make -f
+DEB_HOST_ARCH ?= $(shell dpkg-architecture -qDEB_HOST_ARCH)
+MINISERVE_VERSION := $(shell dpkg-parsechangelog -S Version | sed 's/[-~].*//')
+
+# Upstream's Linux release binary per arch, and its measured dependencies
+# (see build_debian.sh): static on amd64, arm64 and armhf; glibc on riscv64.
+ifeq ($(DEB_HOST_ARCH),amd64)
+MINISERVE_TRIPLE := x86_64-unknown-linux-gnu
+MINISERVE_DEPENDS :=
+else ifeq ($(DEB_HOST_ARCH),arm64)
+MINISERVE_TRIPLE := aarch64-unknown-linux-gnu
+MINISERVE_DEPENDS :=
+else ifeq ($(DEB_HOST_ARCH),armhf)
+MINISERVE_TRIPLE := armv7-unknown-linux-gnueabihf
+MINISERVE_DEPENDS :=
+else ifeq ($(DEB_HOST_ARCH),riscv64)
+MINISERVE_TRIPLE := riscv64gc-unknown-linux-gnu
+MINISERVE_DEPENDS := libc6 (>= 2.27), libgcc-s1 (>= 4.2)
+endif
+MINISERVE_ASSET := miniserve-$(MINISERVE_VERSION)-$(MINISERVE_TRIPLE)
+PKG := debian/miniserve
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+
+# Download upstream's binary (native build), then let it write its own
+# completions and man page, as Debian's package does at build time.
+override_dh_auto_build:
+	@[ -n "$(MINISERVE_TRIPLE)" ] || { echo "Unsupported architecture: $(DEB_HOST_ARCH)"; exit 1; }
+	echo "Downloading $(MINISERVE_ASSET)..."
+	wget -q "https://github.com/svenstaro/miniserve/releases/download/v$(MINISERVE_VERSION)/$(MINISERVE_ASSET)" -O miniserve.bin
+	chmod 755 miniserve.bin
+	mkdir -p generated
+	for s in bash zsh fish; do \
+		./miniserve.bin --print-completions $$s > generated/completion.$$s && [ -s generated/completion.$$s ] || exit 1; \
+	done
+	./miniserve.bin --print-manpage > generated/miniserve.1
+	[ -s generated/miniserve.1 ]
+	grep -q '^ExecStart=/usr/bin/miniserve' "packaging/miniserve@.service"
+
+# Same file layout as Debian's own miniserve package
+override_dh_auto_install:
+	install -D -m 755 miniserve.bin $(PKG)/usr/bin/miniserve
+	install -D -m 644 "packaging/miniserve@.service" "$(PKG)/usr/lib/systemd/system/miniserve@.service"
+	install -D -m 644 generated/miniserve.1 $(PKG)/usr/share/man/man1/miniserve.1
+	install -D -m 644 generated/completion.bash $(PKG)/usr/share/bash-completion/completions/miniserve
+	install -D -m 644 generated/completion.zsh $(PKG)/usr/share/zsh/vendor-completions/_miniserve
+	install -D -m 644 generated/completion.fish $(PKG)/usr/share/fish/vendor_completions.d/miniserve.fish
+
+override_dh_installchangelogs:
+	dh_installchangelogs CHANGELOG.md
+
+# miniserve@.service is a template unit: like Debian's package, ship it with
+# no maintainer scripts, so nothing is enabled or started on install.
+override_dh_installsystemd:
+
+override_dh_auto_test:
+
+override_dh_auto_clean:
+	rm -rf miniserve.bin generated || true
+
+override_dh_gencontrol:
+	dh_gencontrol -- -Vminiserve:Depends="$(MINISERVE_DEPENDS)"
+
+# Prebuilt upstream binary: keep it as shipped
+override_dh_strip:
+
+override_dh_dwz:
+
+override_dh_shlibdeps:
+
+override_dh_makeshlibs:

@@ -1,0 +1,27 @@
+Source: miniserve
+Section: net
+Priority: optional
+Maintainer: Dario Griffo <dariogriffo@gmail.com>
+Build-Depends: debhelper-compat (= 13), wget, ca-certificates
+Standards-Version: 4.6.2
+Homepage: https://github.com/svenstaro/miniserve
+Rules-Requires-Root: no
+
+Package: miniserve
+Architecture: amd64 arm64 armhf riscv64
+Depends: ${misc:Depends}, ${miniserve:Depends}
+Description: serve files and directories over HTTP from the command line
+ miniserve is a small, self-contained command-line tool for quickly serving
+ files and directories over HTTP, with no configuration: run it on a path and
+ it serves it. It can serve single files, use a custom index or forward
+ unknown paths for single-page apps, protect access with basic
+ authentication, serve over TLS, generate random URL routes, accept uploads,
+ create directories, offer on-the-fly tar, tar.gz and zip downloads of a
+ directory, show QR codes, and serve WebDAV.
+ .
+ This package carries the latest upstream release with the same name and
+ file layout as the miniserve package in the Debian and Ubuntu archives:
+ /usr/bin/miniserve, the man page, bash, zsh and fish completions, and
+ upstream's systemd template unit miniserve@.service, which is not enabled
+ or started on install (systemctl enable --now miniserve@-srv-www to serve
+ /srv/www, localhost only by default).

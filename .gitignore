@@ -1,0 +1,17 @@
+# .deb Packages
+*.deb
+
+# Source packages
+*.dsc
+*.orig.tar.gz
+*.debian.tar.xz
+
+# Downloaded upstream release binaries and generated files
+miniserve-[0-9]*
+/common/
+/usr/
+/DEBIAN/
+
+.idea/*
+.DS_Store
+/t/
